@@ -23,25 +23,30 @@ Apply edit_file? [y/N]: y
 ## Why brodex
 
 * **Open LLMs, no lock-in.** Runs on Groq's free tier — Llama, Qwen, GPT-OSS,
-  Gemma, and others — and switches model on the fly with `/model`.
+  Groq Compound, and others — and switches model on the fly with `/model`.
 * **Agentic, not scripted.** Each turn the model picks one tool and the loop
   feeds the result back, so brodex can chain reads, searches, and edits the
   way Claude Code does.
 * **Permission only where it matters.** Read-only tools (`read_file`,
   `execute_command`, `search_web`, `fetch_url`) run silently. Anything that
-  changes a file (`edit_file`, `create_file`) shows a preview and asks `y/N`
-  with **no** as the default.
+  changes a file (`edit_file`, `create_file`) shows a full line diff —
+  removals in red, additions in green, unchanged lines dimmed — and asks
+  `y/N` with **no** as the default. Creating a file over an existing one is
+  flagged as `OVERWRITE` and diffed against the current contents.
 * **Live feedback.** Every thinking step shows a ticking elapsed-seconds
-  timer plus the token usage Groq returned for that call.
+  timer plus the token usage Groq returned for that call. Reasoning models'
+  `<think>…</think>` blocks are dimmed so the answer stands out.
 * **Long-running sessions.** `/compact` summarizes the running transcript
   into a single context block when you're brushing the context window,
   and `/rewind` undoes the last turn(s) when the agent goes off the rails.
-* **MCP-ready.** Register Model Context Protocol servers with `/mcp add`;
-  the catalogue persists to `~/.brodex/mcp.json`.
+* **MCP catalogue.** Register Model Context Protocol servers with
+  `/mcp add`; the catalogue persists to `~/.brodex/mcp.json`. (Servers are
+  stored only for now — the agent loop doesn't launch them or use their
+  tools yet.)
 
 ## Install
 
-Requires Python 3.9+ and a free Groq API key from
+Requires Python 3.10+ and a free Groq API key from
 [console.groq.com](https://console.groq.com).
 
 ```bash
@@ -64,7 +69,8 @@ brodex
 | `create_file`     |     yes     | Create a new file (parents created). Asks `y/N`.            |
 
 The model decides when to use each. The loop ends when the model replies
-with prose instead of another tool call.
+with prose instead of another tool call, or after 15 steps. Tool output is
+truncated to 1,500 characters before it's fed back to the model.
 
 ## REPL commands
 
@@ -81,7 +87,7 @@ with prose instead of another tool call.
 | `/exit`                                | Quit brodex.                                                |
 
 Anything else you type is sent to the agent. Slash commands tab-complete
-as you type.
+as you type, and `Ctrl+C` or `Ctrl+D` at the prompt also quits.
 
 ### `/compact`
 
@@ -113,7 +119,8 @@ servers at `~/.brodex/mcp.json`.
 | -------------- | --------------------------------------------- |
 | `GROQ_API_KEY` | **Required.** Free key from console.groq.com. |
 
-The active model is set per-session. `/model` lists every model brodex knows
+The default model is `qwen/qwen3-32b`; switch per-session with `/model`,
+which lists every model brodex knows
 about and the per-minute token budget it assumes for each.
 
 ## Project layout
@@ -123,7 +130,7 @@ aicode/
 ├── main.py              # `brodex` entrypoint
 ├── repl.py              # interactive prompt + slash commands
 ├── intelligent_agent.py # the agentic tool-call loop
-├── tools_registry.py    # tool definitions + the `modifies_fs` flag
+├── tools_registry.py    # tool definitions, `modifies_fs` flag, create_file
 ├── tools/               # read_file, execute_command, search_web, fetch_url, edit_file
 ├── mcp_config.py        # `~/.brodex/mcp.json` reader/writer for `/mcp`
 └── providers/
